@@ -80,6 +80,52 @@ test('the selling products report can be filtered by product type', function () 
             ->where('filters.type', Product::STATUS_READY));
 });
 
+test('the selling products report searches partial names regardless of case or accents', function () {
+    $admin = User::factory()->asAdmin()->create();
+    $customer = User::factory()->create();
+
+    $order = Order::factory()->create([
+        'customer_id' => $customer->id,
+        'status' => Order::STATUS_COMPLETED,
+    ]);
+
+    $order->items()->create([
+        'product_name' => 'Pokémon 151 Booster Pack',
+        'unit_price' => '10.00',
+        'quantity' => 2,
+        'subtotal' => '20.00',
+    ]);
+
+    $order->items()->create([
+        'product_name' => 'ポケモンカード 25th',
+        'unit_price' => '10.00',
+        'quantity' => 1,
+        'subtotal' => '10.00',
+    ]);
+
+    foreach (['pokemon', 'POKÉMON', 'booster', 'émon'] as $term) {
+        $this->actingAs($admin)
+            ->get(route('admin.reports.selling-products', ['search' => $term]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('rows', 1)
+                ->where('rows.0.product_name', 'Pokémon 151 Booster Pack'));
+    }
+
+    // Non-Latin names still match their own characters.
+    $this->actingAs($admin)
+        ->get(route('admin.reports.selling-products', ['search' => 'ポケ']))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('rows', 1)
+            ->where('rows.0.product_name', 'ポケモンカード 25th'));
+
+    $this->actingAs($admin)
+        ->get(route('admin.reports.selling-products', ['search' => 'no-such-card']))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->has('rows', 0));
+});
+
 test('the packing report lists product lines from orders that still need packing', function () {
     $admin = User::factory()->asAdmin()->create();
     $customer = User::factory()->create(['name' => 'Ash Ketchum']);

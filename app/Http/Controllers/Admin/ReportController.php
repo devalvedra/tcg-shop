@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
@@ -271,11 +272,6 @@ class ReportController extends Controller
                     $query->whereDate('created_at', '<=', $request->input('to'));
                 }
             })
-            ->when($request->filled('search'), function (Builder $query) use ($request) {
-                $search = trim($request->string('search'));
-
-                $query->where('order_items.product_name', 'like', "%{$search}%");
-            })
             ->when($request->filled('type'), function (Builder $query) use ($request) {
                 $query->where('products.status', $request->input('type'));
             })
@@ -290,7 +286,10 @@ class ReportController extends Controller
             ->orderByDesc('units_sold')
             ->orderByDesc('total_revenue');
 
-        return $query->get()->map(function (OrderItem $row) use ($timezone) {
+        $search = Str::lower(trim((string) $request->string('search')));
+        $searchAscii = Str::lower(Str::ascii($search));
+
+        $rows = $query->get()->map(function (OrderItem $row) use ($timezone) {
             $createdAt = $row->getAttribute('created_at');
 
             return [
@@ -302,7 +301,26 @@ class ReportController extends Controller
                 'units_sold' => (int) $row->getAttribute('units_sold'),
                 'total_revenue' => (float) $row->getAttribute('total_revenue'),
             ];
-        })->values()->all();
+        })->values();
+
+        // Match in PHP so the search ignores case and accents (e.g. "pokemon"
+        // still finds "Pokémon") on every database, not just where LIKE does.
+        if ($search !== '') {
+            $rows = $rows
+                ->filter(function (array $row) use ($search, $searchAscii): bool {
+                    $name = Str::lower($row['product_name']);
+
+                    if (str_contains($name, $search)) {
+                        return true;
+                    }
+
+                    return $searchAscii !== ''
+                        && str_contains(Str::lower(Str::ascii($name)), $searchAscii);
+                })
+                ->values();
+        }
+
+        return $rows->all();
     }
 
     /**

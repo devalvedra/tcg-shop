@@ -34,6 +34,33 @@ test('orders can be listed by an admin', function () {
             ->where('orders.total', 3));
 });
 
+test('orders can change the page size', function () {
+    $admin = User::factory()->asAdmin()->create();
+    Order::factory()->count(12)->withItems(1)->create();
+
+    $this->actingAs($admin)
+        ->get(route('admin.orders.index', ['per_page' => 50]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('orders.data', 12)
+            ->where('orders.per_page', 50));
+
+    $this->actingAs($admin)
+        ->get(route('admin.orders.index', ['per_page' => 10]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('orders.data', 10)
+            ->where('orders.per_page', 10));
+
+    // Unsupported page sizes fall back to the default.
+    $this->actingAs($admin)
+        ->get(route('admin.orders.index', ['per_page' => 1000]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('orders.data', 10)
+            ->where('orders.per_page', 10));
+});
+
 test('orders receive a unique order number', function () {
     $admin = User::factory()->asAdmin()->create();
     $orders = Order::factory()->count(20)->create();

@@ -42,6 +42,11 @@ const inlineSelectClasses =
     'h-8 rounded-md border border-input bg-background px-2 text-xs shadow-xs outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]';
 
 /**
+ * The page sizes offered at the bottom of the list.
+ */
+const perPageOptions = [10, 50, 100, 500] as const;
+
+/**
  * The tinted dropdown styles used in the list, matched to the badge colors
  * used on the order detail page.
  */
@@ -89,6 +94,7 @@ export default function OrdersIndex({
 
     const sortQuery = {
         ...activeFilters,
+        ...(orders.per_page !== 10 ? { per_page: orders.per_page } : {}),
         ...(filters.sort ? { sort: filters.sort } : {}),
         ...(filters.sort && filters.direction
             ? { direction: filters.direction }
@@ -224,6 +230,13 @@ export default function OrdersIndex({
                                         type="hidden"
                                         name="direction"
                                         value={filters.direction}
+                                    />
+                                )}
+                                {orders.per_page !== 10 && (
+                                    <input
+                                        type="hidden"
+                                        name="per_page"
+                                        value={orders.per_page}
                                     />
                                 )}
                                 <Button type="submit" variant="outline">
@@ -489,49 +502,92 @@ export default function OrdersIndex({
                             </div>
                         )}
 
-                        {orders.last_page > 1 && (
-                            <div className="flex flex-col items-center justify-between gap-3 border-t p-4 sm:flex-row">
-                                <p className="text-sm text-muted-foreground">
-                                    {t('Showing {from} to {to} of {total}', {
-                                        from: orders.from as number,
-                                        to: orders.to as number,
-                                        total: orders.total,
-                                    })}
-                                </p>
-                                <div className="flex items-center gap-1">
-                                    {Array.from(
-                                        { length: orders.last_page },
-                                        (_, i) => i + 1,
-                                    ).map((page) => {
-                                        const isActive =
-                                            page === orders.current_page;
-
-                                        return (
+                        {orders.data.length > 0 && (
+                            <div className="flex flex-col gap-3 border-t p-4 lg:flex-row lg:items-center lg:justify-between">
+                                <div className="flex items-center gap-2">
+                                    <span className="text-xs text-muted-foreground">
+                                        {t('Rows per page')}
+                                    </span>
+                                    <div className="flex items-center gap-1">
+                                        {perPageOptions.map((option) => (
                                             <Button
-                                                key={page}
+                                                key={option}
                                                 asChild
                                                 variant={
-                                                    isActive
+                                                    orders.per_page === option
                                                         ? 'default'
                                                         : 'ghost'
                                                 }
                                                 size="sm"
-                                                className="size-8 px-0"
+                                                className="h-8 min-w-8 px-2 text-xs"
                                             >
                                                 <Link
                                                     href={ordersIndex.url({
                                                         query: {
-                                                            page,
                                                             ...sortQuery,
+                                                            per_page: option,
                                                         },
                                                     })}
                                                     preserveScroll
                                                 >
-                                                    {page}
+                                                    {option}
                                                 </Link>
                                             </Button>
-                                        );
-                                    })}
+                                        ))}
+                                    </div>
+                                </div>
+
+                                <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                                    <p className="text-sm text-muted-foreground">
+                                        {t(
+                                            'Showing {from} to {to} of {total}',
+                                            {
+                                                from: orders.from as number,
+                                                to: orders.to as number,
+                                                total: orders.total,
+                                            },
+                                        )}
+                                    </p>
+                                    {orders.last_page > 1 && (
+                                        <div className="flex items-center gap-1">
+                                            {Array.from(
+                                                { length: orders.last_page },
+                                                (_, i) => i + 1,
+                                            ).map((page) => {
+                                                const isActive =
+                                                    page ===
+                                                    orders.current_page;
+
+                                                return (
+                                                    <Button
+                                                        key={page}
+                                                        asChild
+                                                        variant={
+                                                            isActive
+                                                                ? 'default'
+                                                                : 'ghost'
+                                                        }
+                                                        size="sm"
+                                                        className="size-8 px-0"
+                                                    >
+                                                        <Link
+                                                            href={ordersIndex.url(
+                                                                {
+                                                                    query: {
+                                                                        page,
+                                                                        ...sortQuery,
+                                                                    },
+                                                                },
+                                                            )}
+                                                            preserveScroll
+                                                        >
+                                                            {page}
+                                                        </Link>
+                                                    </Button>
+                                                );
+                                            })}
+                                        </div>
+                                    )}
                                 </div>
                             </div>
                         )}

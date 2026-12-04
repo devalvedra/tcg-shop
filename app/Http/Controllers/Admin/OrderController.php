@@ -21,6 +21,13 @@ class OrderController extends Controller
     use SortableIndex;
 
     /**
+     * The page sizes offered on the order list.
+     *
+     * @var list<int>
+     */
+    private const PER_PAGE_OPTIONS = [10, 50, 100, 500];
+
+    /**
      * Show a paginated list of orders.
      */
     public function index(Request $request): Response
@@ -41,7 +48,7 @@ class OrderController extends Controller
             'paid' => 'payment_status',
         ]) ?? $orders->orderByDesc('created_at');
 
-        $orders = $orders->paginate(10)->withQueryString();
+        $orders = $orders->paginate($this->perPage($request))->withQueryString();
 
         return Inertia::render('admin/orders/index', [
             'orders' => $orders,
@@ -140,6 +147,17 @@ class OrderController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => __('shop.order_updated')]);
 
         return back();
+    }
+
+    /**
+     * The page size selected on the order list, limited to the offered
+     * options (defaults to 10).
+     */
+    private function perPage(Request $request): int
+    {
+        $perPage = (int) $request->input('per_page', 10);
+
+        return in_array($perPage, self::PER_PAGE_OPTIONS, true) ? $perPage : 10;
     }
 
     /**
